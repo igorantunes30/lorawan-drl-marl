@@ -1,0 +1,4 @@
+algoritmo,n_end_devices,n_gateways,raio_km,area_km2,densidade_eds_km2,canal_path_loss_exp,canal_shadowing_dB,tx_power_dbm,sf7_frac,sf8_frac,sf9_frac,sf10_frac,sf11_frac,sf12_frac,n_episodes_eval,pdr,pdr_std,throughput_bps,throughput_bps_std,energia_j,energia_j_std,colisoes_pct,colisoes_pct_std,eficiencia_bps_j,eficiencia_bps_j_std,snr_medio_dB,snr_medio_dB_std,sf7_count,sf8_count,sf9_count,sf10_count,sf11_count,sf12_count
+BASELINE,100,4,120.0,45238.9,0.00221,2.75,8.0,14.0,0.3,0.25,0.2,0.15,0.07,0.03,20,0.8505,0.0233,113.4007,3.1114,21.9912,0.0814,31.44,3.14,5.1567,0.143,-2.5591,0.6179,30,25,20,15,7,3
+BASELINE,200,4,120.0,45238.9,0.004421,2.75,8.0,14.0,0.3,0.25,0.2,0.15,0.07,0.03,20,0.7463,0.027,199.0171,7.203,44.0236,0.1061,51.66,3.63,4.5207,0.1645,-2.7333,0.3433,60,50,40,30,14,6
+BASELINE,400,4,120.0,45238.9,0.008842,2.75,8.0,14.0,0.3,0.25,0.2,0.15,0.07,0.03,20,0.5977,0.0203,318.7654,10.8182,88.612,0.3167,74.21,1.17,3.5972,0.1184,-2.636,0.2416,120,100,80,60,28,12
