@@ -22,22 +22,20 @@
 
 ## Resultados (Run 3 — melhor configuração)
 
-| Métrica | Ep 1 | Plateau | MAPPO 200 EDs |
-|---|---|---|---|
-| Reward/passo | — | 0.34 | **0.83** |
-| PDR | 56.7% | 51% | **84.3%** |
-| Colisões | 68.0% | 74.4% | **22%** |
-| Eficiência | — | 1.53 bps/J | **11.7 bps/J** |
+| Métrica | Ep 1 | Plateau |
+|---|---|---|
+| Reward/passo | — | 0.34 |
+| PDR | 56.7% | 51% |
+| Colisões | 68.0% | 74.4% |
+| Eficiência | — | 1.53 bps/J |
 
 ## Conclusão
 
-O MASAC convergiu em ~60 episódios mas em patamar inferior ao MAPPO.
-Buffer com apenas 25% de ocupação (3720/15000) limita a diversidade de
-experiências. Para resultados comparáveis ao MAPPO seria necessário rodar
-por ~250+ episódios para encher o buffer.
-
-O MAPPO (on-policy) mostrou-se mais eficaz neste cenário de alta densidade
-ALOHA, pois atualiza a política de forma coordenada após cada rollout completo.
+O MASAC convergiu em ~60 episódios, mas em um patamar de PDR/eficiência
+baixo. O buffer ficou com apenas 25% de ocupação (3720/15000) ao final das
+runs, limitando a diversidade de experiências disponíveis para as
+atualizações. Seriam necessários provavelmente ~250+ episódios adicionais
+para encher o buffer e permitir uma avaliação mais conclusiva.
 
 ## Arquivos
 

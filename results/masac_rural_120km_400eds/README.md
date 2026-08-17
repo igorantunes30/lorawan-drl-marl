@@ -27,17 +27,11 @@
 
 **Treinamento interrompido em 153 episódios — ainda em fase inicial de aprendizado.**
 
-## Comparativo MASAC vs MAPPO (400 EDs)
-
-| Métrica | MAPPO (Ep 1) | MASAC (Ep 1) |
-|---|---|---|
-| Reward | +11.93 | +7.03 |
-| PDR | 43.9% | 28.6% |
-| Colisões | 85.6% | 95.0% |
-
-MASAC começa mais devagar (política inicial aleatória com temperatura alta),
-mas o replay buffer e as 5 atualizações/passo devem acelerar o aprendizado
-nas próximas centenas de episódios.
+O MASAC parte de uma política inicial aleatória com temperatura alta (PDR de
+apenas 28.6% no Ep 1, colisões em 95%), o que resulta em transmissões
+caóticas no início do treino. O replay buffer e as 5 atualizações/passo
+devem acelerar o aprendizado nas próximas centenas de episódios, mas o
+treino foi interrompido antes de atingir um plateau claro.
 
 ## Arquivos
 

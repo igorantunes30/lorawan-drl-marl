@@ -20,21 +20,20 @@
 
 ## Resultados
 
-| Métrica | Ep 1 | Plateau | MAPPO 100 EDs | Razão |
-|---|---|---|---|---|
-| Reward/passo | 0.6155 | **0.5679** | 0.8457 | 67% |
-| PDR | 70.8% | **67.9%** | 86.4% | 79% |
-| Colisões | 46.6% | **48.8%** | 18.0% | — |
-| Eficiência | — | **2.24 bps/J** | 9.05 bps/J | 25% |
+| Métrica | Ep 1 | Plateau |
+|---|---|---|
+| Reward/passo | 0.6155 | **0.5679** |
+| PDR | 70.8% | **67.9%** |
+| Colisões | 46.6% | **48.8%** |
+| Eficiência | — | **2.24 bps/J** |
 
 ## Conclusão
 
-O MASAC convergiu em ~40 episódios em plateau estável mas 33% abaixo do MAPPO.
-Padrão consistente com 200 e 400 EDs: MASAC atinge ~67% do MAPPO neste cenário.
-
-O canal ALOHA cooperativo favorece o MAPPO (on-policy) que coordena a política
-completa a cada rollout, vs MASAC (off-policy) que aprende de experiências mistas
-do passado — menos eficaz para reduzir colisões em redes densas.
+O MASAC convergiu em ~40 episódios, mas em plateau estável abaixo do reward
+inicial (0.5679 vs 0.6155 no Ep 1) — indício de mínimo local. A taxa de
+colisões alta (~49%) sugere que os agentes não conseguiram coordenar o
+acesso ao canal, padrão consistente com o observado em 200 e 400 EDs
+(off-policy com buffer pequeno frente ao número de agentes).
 
 ## Arquivos
 
