@@ -159,6 +159,35 @@ Atualização PPO:
 
 Em redes ALOHA, colisões são determinadas pelo **comportamento coletivo** — se dois EDs escolhem o mesmo canal/SF ao mesmo tempo, ambos perdem. O crítico centralizado captura essa interdependência global, permitindo que os atores individuais aprendam políticas que minimizem colisões de forma coordenada. O update on-policy garante que a política aprendida seja sempre consistente com o comportamento atual da rede — cada atualização usa rollouts frescos, coletados sob a política vigente, o que evita o problema de dados desatualizados típico de algoritmos com replay buffer em ambientes não-estacionários como este.
 
+### 3.2 Critério de Parada do Treinamento
+
+`train_mappo.py` **não implementa early stopping automático**. O laço de treino é um número fixo de episódios:
+
+```
+episodes = total_timesteps / n_steps
+```
+
+Com os hiperparâmetros usados nos experimentos (`--total-timesteps 30000 --n-steps 30`), isso equivale a **1.000 episódios planejados** por cenário. A cada `--save-every` episódios (30, nos runs reportados) um checkpoint é salvo em `mappo_lorawan_ep<N>.pt`, e o mais recente é copiado para `mappo_lorawan.pt` como "modelo atual" — não há lógica de "parar quando a métrica parar de melhorar" no código.
+
+Na prática, **nenhum dos três treinamentos reportados rodou os 1.000 episódios completos** — todos foram interrompidos manualmente (processo finalizado antes do fim do laço), preservando o checkpoint mais recente salvo:
+
+| EDs | Episódios planejados | Episódios executados | Motivo da parada |
+|---|---|---|---|
+| 100 | 1.000 | 63 | Interrompido manualmente após a curva de reward estabilizar em platô |
+| 200 | 1.000 | 171 | Interrompido manualmente após a curva de reward estabilizar em platô |
+| 400 | 1.000 | 249 | Interrompido por orçamento de tempo — **sem** ter atingido platô estável |
+
+A decisão de quando interromper foi **visual/manual** (acompanhamento do log de treino e do dashboard em tempo real, `dashboard_topology.py`), não automatizada. A linha tracejada vertical exibida nos gráficos de treino (seção 4) e no comparativo entre cenários marca a **convergência**, mas é calculada **depois**, na etapa de análise — não é o critério que efetivamente parou o treino. A heurística usada por `plot_comparison.py`/`plot_training.py` é:
+
+```
+1. Calcula a média móvel do reward por episódio (janela de 10–15 episódios)
+2. Toma o pico dessa média móvel na série já coletada
+3. Marca como "episódio de convergência" o primeiro ponto em que
+   a média móvel atinge ≥ 95% desse pico
+```
+
+Ou seja: é um marcador post-hoc de onde a curva já registrada parece ter estabilizado, útil para reportar "convergiu em ~30/~140 episódios" na seção 4 — e não um gatilho que o script de treino observa durante a execução. Para 400 EDs, como o treino foi cortado antes de haver um platô real, esse marcador (linha em ~249) reflete apenas o fim dos dados disponíveis, não convergência de fato.
+
 ---
 
 ## 4. Curvas de Treinamento — MAPPO
