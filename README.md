@@ -271,9 +271,29 @@ O MAPPO supera o baseline **nas cinco métricas e nos três cenários**, e a van
 
 ### 5.3 Comparação Visual
 
-![Comparação Baseline vs MAPPO](results/comparison_baseline_mappo.png)
+**Baseline vs MAPPO, por métrica (100/200/400 EDs):**
 
-![Comparação 100 vs 200 vs 400 EDs](results/comparison_100_200_400eds.png)
+| | |
+|---|---|
+| ![PDR — Baseline vs MAPPO](results/comparison_baseline_mappo_pdr.png) | ![Taxa de Colisões — Baseline vs MAPPO](results/comparison_baseline_mappo_colisoes.png) |
+| ![Throughput — Baseline vs MAPPO](results/comparison_baseline_mappo_throughput.png) | ![Energia — Baseline vs MAPPO](results/comparison_baseline_mappo_energia.png) |
+| ![Eficiência — Baseline vs MAPPO](results/comparison_baseline_mappo_eficiencia.png) | |
+
+**Curvas de treino MAPPO por episódio, 100 × 200 × 400 EDs:**
+
+| | |
+|---|---|
+| ![Recompensa](results/comparison_curvas_recompensa.png) | ![PDR Global](results/comparison_curvas_pdr.png) |
+| ![Taxa de Colisões](results/comparison_curvas_colisoes.png) | ![Throughput](results/comparison_curvas_throughput.png) |
+| ![Energia](results/comparison_curvas_energia.png) | ![Eficiência Energética](results/comparison_curvas_eficiencia.png) |
+
+**Valor médio no plateau (após convergência), 100 × 200 × 400 EDs:**
+
+| | |
+|---|---|
+| ![Recompensa no plateau](results/comparison_plateau_recompensa.png) | ![PDR no plateau](results/comparison_plateau_pdr.png) |
+| ![Colisões no plateau](results/comparison_plateau_colisoes.png) | ![Throughput no plateau](results/comparison_plateau_throughput.png) |
+| ![Eficiência no plateau](results/comparison_plateau_eficiencia.png) | |
 
 ### 5.4 Análise por Métrica
 

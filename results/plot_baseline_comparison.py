@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Gráfico comparativo: BASELINE vs MAPPO
+Gráficos comparativos: BASELINE vs MAPPO
 para 100, 200 e 400 end devices.
 
-Métricas: PDR, Taxa de Colisões, Throughput, Energia, Eficiência Energética
+Uma figura separada por métrica: PDR, Taxa de Colisões, Throughput,
+Energia, Eficiência Energética.
 """
 
 import csv, os
@@ -11,7 +12,6 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.gridspec as gridspec
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
@@ -22,11 +22,14 @@ ALGO_COLORS = {
 }
 ALGO_HATCH  = {"BASELINE": "//", "MAPPO": ""}
 SCENARIOS   = [100, 200, 400]
-BG_DARK     = "#ffffff"
+BG          = "#ffffff"
 PANEL_BG    = "#f6f8fa"
 GRID_COL    = "#d0d7de"
 TEXT_COL    = "#1f2328"
 MUTED_COL   = "#57606a"
+
+SUBTITLE = ("LoRaWAN Rural · Raio 120 km · 4 GWs · TP=14 dBm · "
+            "SF heterogêneo (SF7–SF12) · n=2.75 · σ=8 dB")
 
 # ── Carrega CSVs ──────────────────────────────────────────────────────────────
 def load_csv(path):
@@ -71,28 +74,21 @@ for r in baseline_rows:
         "eff_std":    float(r["eficiencia_bps_j_std"]),
     }
 
-# ── Configuração dos painéis ──────────────────────────────────────────────────
+# ── Métricas (uma figura por item) ──────────────────────────────────────────────
 METRICS = [
-    ("pdr",    "pdr_std",    "PDR",                       "{:.1%}",  True),
-    ("coll",   "coll_std",   "Taxa de Colisões (%)",      "{:.1f}%", False),
-    ("tput",   "tput_std",   "Throughput (bps)",          "{:.0f}",  True),
-    ("energy", "energy_std", "Energia Total (J/passo)",   "{:.1f}",  False),
-    ("eff",    "eff_std",    "Eficiência (bps/J)",        "{:.2f}",  True),
+    ("pdr",    "pdr_std",    "PDR",                       "pdr",         "{:.1%}",  True),
+    ("coll",   "coll_std",   "Taxa de Colisões (%)",      "colisoes",    "{:.1f}%", False),
+    ("tput",   "tput_std",   "Throughput (bps)",          "throughput",  "{:.0f}",  True),
+    ("energy", "energy_std", "Energia Total (J/passo)",   "energia",     "{:.1f}",  False),
+    ("eff",    "eff_std",    "Eficiência (bps/J)",        "eficiencia",  "{:.2f}",  True),
 ]
 
 ALGOS = ["BASELINE", "MAPPO"]
 
-# ── Figura ────────────────────────────────────────────────────────────────────
-fig = plt.figure(figsize=(16, 10))
-fig.patch.set_facecolor(BG_DARK)
-gs  = gridspec.GridSpec(2, 3, figure=fig, hspace=0.52, wspace=0.38,
-                        left=0.06, right=0.97, top=0.88, bottom=0.10)
 
-n_metrics = len(METRICS)
-ax_list   = []
-for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
-    row, col = divmod(idx, 3)
-    ax = fig.add_subplot(gs[row, col])
+def plot_metric(key, key_std, title, slug, fmt, higher_better):
+    fig, ax = plt.subplots(figsize=(6, 5))
+    fig.patch.set_facecolor(BG)
     ax.set_facecolor(PANEL_BG)
     ax.tick_params(colors=MUTED_COL, labelsize=9)
     for sp in ax.spines.values():
@@ -100,10 +96,10 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
     ax.grid(True, axis="y", color=GRID_COL, linewidth=0.6, alpha=0.8, zorder=0)
     ax.set_axisbelow(True)
 
-    x     = np.arange(len(SCENARIOS))
-    n_alg = len(ALGOS)
-    total_w = 0.70
-    w     = total_w / n_alg
+    x       = np.arange(len(SCENARIOS))
+    n_alg   = len(ALGOS)
+    total_w = 0.55
+    w       = total_w / n_alg
     offsets = np.linspace(-(total_w - w) / 2, (total_w - w) / 2, n_alg)
 
     all_vals = []
@@ -119,7 +115,6 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
             edgecolor="#ffffff", linewidth=0.7,
             alpha=0.90, zorder=3, label=algo,
         )
-        # Barras de erro para valores com std disponível
         non_zero_std = [s for s in stds if s > 0]
         if non_zero_std:
             ax.errorbar(
@@ -127,7 +122,6 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
                 fmt="none", color=TEXT_COL, capsize=3,
                 linewidth=1.1, zorder=4, alpha=0.7,
             )
-        # Anotação do valor acima de cada barra
         for bar, v in zip(bars, vals):
             if not np.isnan(v):
                 ax.text(
@@ -135,30 +129,27 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
                     bar.get_height() + max(all_vals) * 0.015,
                     fmt.format(v),
                     ha="center", va="bottom",
-                    color=ALGO_COLORS[algo], fontsize=7.5, fontweight="bold",
+                    color=ALGO_COLORS[algo], fontsize=9, fontweight="bold",
                     zorder=5,
                 )
 
     arrow = "↑ melhor" if higher_better else "↓ melhor"
-    ax.set_title(f"{title}  ({arrow})", color=TEXT_COL, fontsize=10, pad=6)
     ax.set_xticks(x)
-    ax.set_xticklabels([f"{n} EDs" for n in SCENARIOS], color=MUTED_COL, fontsize=9)
+    ax.set_xticklabels([f"{n} EDs" for n in SCENARIOS], color=MUTED_COL, fontsize=10)
     ax.set_ylim(0, max(all_vals) * 1.26 if all_vals else 1)
-    ax.yaxis.label.set_color(MUTED_COL)
-    ax.legend(fontsize=8, loc="upper left", framealpha=0.9,
+    ax.legend(fontsize=9, loc="upper left", framealpha=0.9,
               facecolor=PANEL_BG, edgecolor=GRID_COL, labelcolor=TEXT_COL)
-    ax_list.append(ax)
 
-# Remove o 6º subplot (posição [1,2]) — só há 5 métricas
-fig.add_subplot(gs[1, 2]).set_visible(False)
+    fig.suptitle(f"{title}  ({arrow})", color=TEXT_COL, fontsize=13,
+                 fontweight="bold", y=0.99)
+    ax.set_title(SUBTITLE, color=MUTED_COL, fontsize=8.5, pad=8)
 
-fig.suptitle(
-    "Comparativo: Baseline × MAPPO\n"
-    "LoRaWAN Rural · Raio 120 km · 4 GWs · TP=14 dBm · "
-    "SF heterogêneo (SF7–SF12) · n=2.75 · σ=8 dB",
-    color=TEXT_COL, fontsize=12, fontweight="bold", y=0.99,
-)
+    fig.tight_layout()
+    out = os.path.join(BASE, f"comparison_baseline_mappo_{slug}.png")
+    fig.savefig(out, dpi=120, facecolor=fig.get_facecolor(), bbox_inches="tight")
+    plt.close(fig)
+    print(f"Salvo: {out}")
 
-out = os.path.join(BASE, "comparison_baseline_mappo.png")
-fig.savefig(out, dpi=120, facecolor=fig.get_facecolor(), bbox_inches="tight")
-print(f"Salvo: {out}")
+
+for key, key_std, title, slug, fmt, higher_better in METRICS:
+    plot_metric(key, key_std, title, slug, fmt, higher_better)

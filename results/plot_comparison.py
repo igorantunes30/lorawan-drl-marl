@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Gráfico comparativo dos 3 experimentos MAPPO LoRaWAN."""
+"""Gráficos comparativos dos 3 experimentos MAPPO LoRaWAN (100/200/400 EDs).
+
+Gera uma figura separada por métrica: 6 curvas por episódio (Recompensa,
+PDR, Colisões, Throughput, Energia, Eficiência) + 5 barras do valor médio
+no plateau (mesmas métricas, exceto Energia).
+"""
 
 import csv, os, re
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.gridspec as gridspec
 from matplotlib.lines import Line2D
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -44,6 +48,15 @@ def conv_ep(rews, w=10, thr=0.95):
     idx = next((i for i,v in enumerate(m) if v >= thr*peak), len(rews)-1)
     return idx
 
+# ── Paleta clara ─────────────────────────────────────────────────────────────
+BG        = "#ffffff"
+PANEL_BG  = "#f6f8fa"
+GRID_COL  = "#d0d7de"
+TEXT_COL  = "#1f2328"
+MUTED_COL = "#57606a"
+
+SUBTITLE = "Cenário Rural · Raio 120 km · 4 Gateways · n=2.75 · σ=8 dB"
+
 # ── Carrega dados ──────────────────────────────────────────────────────────────
 datasets = {}
 for folder, label, color, ls in EXPERIMENTS:
@@ -54,109 +67,115 @@ for folder, label, color, ls in EXPERIMENTS:
                            color=color, ls=ls, n=n,
                            conv=conv_ep(rews))
 
-# ── Layout ─────────────────────────────────────────────────────────────────────
-fig = plt.figure(figsize=(14, 12))
-fig.patch.set_facecolor("#ffffff")
-gs  = gridspec.GridSpec(3, 3, figure=fig, hspace=0.45, wspace=0.35)
+W = 15
 
-axes_def = [
-    (gs[0,0], "rews",  "Recompensa",                    None,     "tab:blue"),
-    (gs[0,1], "pdrs",  "PDR Global",                    None,     "tab:cyan"),
-    (gs[0,2], "colls", "Taxa de Colisões (%)",          None,     "tab:red"),
-    (gs[1,0], "tputs", "Throughput (bps)",              None,     "tab:green"),
-    (gs[1,1], "ens",   "Energia (J/ep)",                None,     "tab:orange"),
-    (gs[1,2], "eff",   "Eficiência Energética (bps/J)", None,     "tab:olive"),
+# ── Uma figura por curva (Recompensa/PDR/Colisões/Throughput/Energia/Eficiência) ─
+curve_metrics = [
+    ("rews",  "Recompensa",                    "recompensa"),
+    ("pdrs",  "PDR Global",                    "pdr"),
+    ("colls", "Taxa de Colisões (%)",          "colisoes"),
+    ("tputs", "Throughput (bps)",              "throughput"),
+    ("ens",   "Energia (J/ep)",                "energia"),
+    ("eff",   "Eficiência Energética (bps/J)", "eficiencia"),
 ]
 
-W = 15
-axs = []
-for spec, key, title, ylim, _ in axes_def:
-    ax = fig.add_subplot(spec)
-    ax.set_facecolor("#f6f8fa")
-    ax.tick_params(colors="#57606a", labelsize=8)
+for key, title, slug in curve_metrics:
+    fig, ax = plt.subplots(figsize=(7, 5.5))
+    fig.patch.set_facecolor(BG)
+    ax.set_facecolor(PANEL_BG)
+    ax.tick_params(colors=MUTED_COL, labelsize=9)
     for spine in ax.spines.values():
-        spine.set_edgecolor("#d0d7de")
-    ax.grid(True, color="#d0d7de", linewidth=0.5)
-    ax.set_title(title, color="#1f2328", fontsize=10, pad=6)
-    ax.set_xlabel("Episódio", color="#57606a", fontsize=8)
+        spine.set_edgecolor(GRID_COL)
+    ax.grid(True, color=GRID_COL, linewidth=0.5)
+    ax.set_xlabel("Episódio", color=MUTED_COL, fontsize=9)
 
     for label, d in datasets.items():
         v = d[key]
         ax.plot(d["eps"], v, lw=0.4, alpha=0.15, color=d["color"])
-        ax.plot(d["eps"], ma(v, W), lw=2.0, color=d["color"],
+        ax.plot(d["eps"], ma(v, W), lw=2.2, color=d["color"],
                 linestyle=d["ls"], label=label)
-        # Marca convergência
         ci = d["conv"]
         ax.axvline(d["eps"][ci], color=d["color"], lw=0.7,
                    alpha=0.45, linestyle=d["ls"])
-
-    if ylim:
-        ax.set_ylim(ylim)
 
     local_handles = [
         Line2D([0], [0], color=d["color"], lw=2, linestyle=d["ls"], label=lbl)
         for lbl, d in datasets.items()
     ] + [Line2D([0], [0], color="gray", lw=0.8, linestyle="--",
                 label=f"Convergência (MA-{W} ≥ 95% pico)")]
-    ax.legend(handles=local_handles, fontsize=6.5, loc="best", framealpha=0.9,
-              facecolor="#f6f8fa", edgecolor="#d0d7de", labelcolor="#1f2328")
-    axs.append(ax)
+    ax.legend(handles=local_handles, fontsize=8, loc="best", framealpha=0.9,
+              facecolor=PANEL_BG, edgecolor=GRID_COL, labelcolor=TEXT_COL)
 
-# ── Painel inferior: 5 barras separadas, valores reais no plateau ──────────────
+    fig.suptitle(title, color=TEXT_COL, fontsize=14, fontweight="bold", y=0.99)
+    ax.set_title(SUBTITLE, color=MUTED_COL, fontsize=9, pad=8)
+
+    fig.tight_layout()
+    out = os.path.join(BASE, f"comparison_curvas_{slug}.png")
+    fig.savefig(out, dpi=110, facecolor=fig.get_facecolor(), bbox_inches="tight")
+    plt.close(fig)
+    print(f"Salvo: {out}")
+
+# ── Uma figura por métrica no plateau (valor médio após convergência) ──────────
 bar_metrics = [
-    ("rews",  "Recompensa",                 "—",     ".2f"),
-    ("pdrs",  "PDR Global",                 "[0,1]", ".3f"),
-    ("colls", "Taxa de Colisões",           "%",     ".1f"),
-    ("tputs", "Throughput",                 "bps",   ".1f"),
-    ("eff",   "Eficiência Energética",      "bps/J", ".2f"),
+    ("rews",  "Recompensa",                 "recompensa",  "—",     ".2f"),
+    ("pdrs",  "PDR Global",                 "pdr",         "[0,1]", ".3f"),
+    ("colls", "Taxa de Colisões",           "colisoes",    "%",     ".1f"),
+    ("tputs", "Throughput",                 "throughput",  "bps",   ".1f"),
+    ("eff",   "Eficiência Energética",      "eficiencia",  "bps/J", ".2f"),
 ]
 
-gs_bot = gridspec.GridSpecFromSubplotSpec(1, 5, subplot_spec=gs[2, :], wspace=0.45)
-width  = 0.22
 exp_labels = list(datasets.keys())
 
-for col, (key, title, unit, fmt) in enumerate(bar_metrics):
-    ax_b = fig.add_subplot(gs_bot[col])
-    ax_b.set_facecolor("#f6f8fa")
-    ax_b.tick_params(colors="#57606a", labelsize=8)
-    for spine in ax_b.spines.values():
-        spine.set_edgecolor("#d0d7de")
-    ax_b.grid(True, axis="y", color="#d0d7de", linewidth=0.5, alpha=0.6)
-    ylabel = f"{title}\n({unit})" if unit != "—" else title
-    ax_b.set_title(ylabel, color="#1f2328", fontsize=9, pad=5)
+for key, title, slug, unit, fmt in bar_metrics:
+    fig, ax = plt.subplots(figsize=(5, 5))
+    fig.patch.set_facecolor(BG)
+    ax.set_facecolor(PANEL_BG)
+    ax.tick_params(colors=MUTED_COL, labelsize=9)
+    for spine in ax.spines.values():
+        spine.set_edgecolor(GRID_COL)
+    ax.grid(True, axis="y", color=GRID_COL, linewidth=0.5, alpha=0.6)
 
     vals, colors = [], []
     for label, d in datasets.items():
-        ci   = d["conv"]
-        v    = float(np.mean(d[key][ci:]))
+        ci = d["conv"]
+        v  = float(np.mean(d[key][ci:]))
         vals.append(v)
         colors.append(d["color"])
 
     x_pos = np.arange(len(vals))
-    bars  = ax_b.bar(x_pos, vals, width=0.5,
-                     color=colors, alpha=0.85,
-                     edgecolor="#ffffff", linewidth=0.6)
+    bars  = ax.bar(x_pos, vals, width=0.5,
+                    color=colors, alpha=0.85,
+                    edgecolor="#ffffff", linewidth=0.6,
+                    label=[f"{n} EDs" for n in [100, 200, 400]])
 
-    # Anota valor real acima de cada barra
     for bar, v, c in zip(bars, vals, colors):
-        ax_b.text(bar.get_x() + bar.get_width()/2,
-                  bar.get_height() + max(vals)*0.02,
-                  format(v, fmt),
-                  ha="center", va="bottom",
-                  color=c, fontsize=8, fontweight="bold")
+        ax.text(bar.get_x() + bar.get_width()/2,
+                 bar.get_height() + max(vals)*0.02,
+                 format(v, fmt),
+                 ha="center", va="bottom",
+                 color=c, fontsize=10, fontweight="bold")
 
-    ax_b.set_xticks(x_pos)
-    ax_b.set_xticklabels([l.split()[0] for l in exp_labels],
-                          color="#57606a", fontsize=8)
-    ax_b.set_ylim(0, max(vals) * 1.22)
-    ax_b.yaxis.label.set_color("#57606a")
+    legend_handles = [
+        Line2D([0], [0], marker="s", color="none", markerfacecolor=d["color"],
+               markersize=10, label=lbl)
+        for lbl, d in datasets.items()
+    ]
+    ax.legend(handles=legend_handles, fontsize=9, loc="upper left",
+              framealpha=0.9, facecolor=PANEL_BG, edgecolor=GRID_COL,
+              labelcolor=TEXT_COL)
 
-fig.suptitle(
-    "MAPPO LoRaWAN — Comparativo 100 × 200 × 400 End Devices\n"
-    "Cenário Rural · Raio 120 km · 4 Gateways · n=2.75 · σ=8 dB",
-    color="#1f2328", fontsize=13, fontweight="bold", y=0.995
-)
+    ax.set_xticks(x_pos)
+    ax.set_xticklabels([l.split()[0] for l in exp_labels],
+                        color=MUTED_COL, fontsize=9)
+    ax.set_ylim(0, max(vals) * 1.22)
 
-out = os.path.join(BASE, "comparison_100_200_400eds.png")
-fig.savefig(out, dpi=100, facecolor=fig.get_facecolor())
-print(f"Salvo: {out}")
+    ylabel = f"{title} ({unit})" if unit != "—" else title
+    fig.suptitle(ylabel, color=TEXT_COL, fontsize=13, fontweight="bold", y=0.99)
+    ax.set_title("Valor médio no plateau (após convergência)",
+                 color=MUTED_COL, fontsize=9, pad=8)
+
+    fig.tight_layout()
+    out = os.path.join(BASE, f"comparison_plateau_{slug}.png")
+    fig.savefig(out, dpi=110, facecolor=fig.get_facecolor(), bbox_inches="tight")
+    plt.close(fig)
+    print(f"Salvo: {out}")
