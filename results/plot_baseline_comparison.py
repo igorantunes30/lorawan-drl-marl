@@ -145,32 +145,18 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
     ax.set_xticklabels([f"{n} EDs" for n in SCENARIOS], color=MUTED_COL, fontsize=9)
     ax.set_ylim(0, max(all_vals) * 1.26 if all_vals else 1)
     ax.yaxis.label.set_color(MUTED_COL)
+    ax.legend(fontsize=8, loc="upper left", framealpha=0.9,
+              facecolor=PANEL_BG, edgecolor=GRID_COL, labelcolor=TEXT_COL)
     ax_list.append(ax)
 
 # Remove o 6º subplot (posição [1,2]) — só há 5 métricas
 fig.add_subplot(gs[1, 2]).set_visible(False)
 
-# ── Legenda global ─────────────────────────────────────────────────────────────
-from matplotlib.patches import Patch
-legend_handles = [
-    Patch(facecolor=ALGO_COLORS[a], edgecolor="#8c959f",
-          hatch=ALGO_HATCH[a], label=a)
-    for a in ALGOS
-]
-fig.legend(
-    handles=legend_handles,
-    loc="upper center", ncol=3,
-    bbox_to_anchor=(0.5, 0.97),
-    fontsize=11,
-    facecolor=PANEL_BG, edgecolor=GRID_COL, labelcolor=TEXT_COL,
-    handlelength=1.8, handleheight=1.2,
-)
-
 fig.suptitle(
     "Comparativo: Baseline × MAPPO\n"
     "LoRaWAN Rural · Raio 120 km · 4 GWs · TP=14 dBm · "
     "SF heterogêneo (SF7–SF12) · n=2.75 · σ=8 dB",
-    color=TEXT_COL, fontsize=12, fontweight="bold", y=1.01,
+    color=TEXT_COL, fontsize=12, fontweight="bold", y=0.99,
 )
 
 out = os.path.join(BASE, "comparison_baseline_mappo.png")

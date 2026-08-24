@@ -92,6 +92,14 @@ for spec, key, title, ylim, _ in axes_def:
 
     if ylim:
         ax.set_ylim(ylim)
+
+    local_handles = [
+        Line2D([0], [0], color=d["color"], lw=2, linestyle=d["ls"], label=lbl)
+        for lbl, d in datasets.items()
+    ] + [Line2D([0], [0], color="gray", lw=0.8, linestyle="--",
+                label=f"Convergência (MA-{W} ≥ 95% pico)")]
+    ax.legend(handles=local_handles, fontsize=6.5, loc="best", framealpha=0.9,
+              facecolor="#f6f8fa", edgecolor="#d0d7de", labelcolor="#1f2328")
     axs.append(ax)
 
 # ── Painel inferior: 5 barras separadas, valores reais no plateau ──────────────
@@ -143,21 +151,10 @@ for col, (key, title, unit, fmt) in enumerate(bar_metrics):
     ax_b.set_ylim(0, max(vals) * 1.22)
     ax_b.yaxis.label.set_color("#57606a")
 
-# ── Legenda global ─────────────────────────────────────────────────────────────
-legend_handles = [
-    Line2D([0],[0], color=d["color"], lw=2, linestyle=d["ls"], label=lbl)
-    for lbl, d in datasets.items()
-] + [Line2D([0],[0], color="gray", lw=0.8, linestyle="--",
-            label=f"Ep convergência (MA-{W} ≥ 95% pico)")]
-
-fig.legend(handles=legend_handles, loc="upper center",
-           ncol=4, fontsize=9, bbox_to_anchor=(0.5, 0.99),
-           facecolor="#d0d7de", edgecolor="#8c959f", labelcolor="#1f2328")
-
 fig.suptitle(
     "MAPPO LoRaWAN — Comparativo 100 × 200 × 400 End Devices\n"
     "Cenário Rural · Raio 120 km · 4 Gateways · n=2.75 · σ=8 dB",
-    color="#1f2328", fontsize=13, fontweight="bold", y=1.04
+    color="#1f2328", fontsize=13, fontweight="bold", y=0.995
 )
 
 out = os.path.join(BASE, "comparison_100_200_400eds.png")
