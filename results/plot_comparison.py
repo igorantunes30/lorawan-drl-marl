@@ -56,7 +56,7 @@ for folder, label, color, ls in EXPERIMENTS:
 
 # ── Layout ─────────────────────────────────────────────────────────────────────
 fig = plt.figure(figsize=(14, 12))
-fig.patch.set_facecolor("#0d1117")
+fig.patch.set_facecolor("#ffffff")
 gs  = gridspec.GridSpec(3, 3, figure=fig, hspace=0.45, wspace=0.35)
 
 axes_def = [
@@ -72,13 +72,13 @@ W = 15
 axs = []
 for spec, key, title, ylim, _ in axes_def:
     ax = fig.add_subplot(spec)
-    ax.set_facecolor("#161b22")
-    ax.tick_params(colors="#8b949e", labelsize=8)
+    ax.set_facecolor("#f6f8fa")
+    ax.tick_params(colors="#57606a", labelsize=8)
     for spine in ax.spines.values():
-        spine.set_edgecolor("#21262d")
-    ax.grid(True, color="#21262d", linewidth=0.5)
-    ax.set_title(title, color="#e6edf3", fontsize=10, pad=6)
-    ax.set_xlabel("Episódio", color="#8b949e", fontsize=8)
+        spine.set_edgecolor("#d0d7de")
+    ax.grid(True, color="#d0d7de", linewidth=0.5)
+    ax.set_title(title, color="#1f2328", fontsize=10, pad=6)
+    ax.set_xlabel("Episódio", color="#57606a", fontsize=8)
 
     for label, d in datasets.items():
         v = d[key]
@@ -109,13 +109,13 @@ exp_labels = list(datasets.keys())
 
 for col, (key, title, unit, fmt) in enumerate(bar_metrics):
     ax_b = fig.add_subplot(gs_bot[col])
-    ax_b.set_facecolor("#161b22")
-    ax_b.tick_params(colors="#8b949e", labelsize=8)
+    ax_b.set_facecolor("#f6f8fa")
+    ax_b.tick_params(colors="#57606a", labelsize=8)
     for spine in ax_b.spines.values():
-        spine.set_edgecolor("#21262d")
-    ax_b.grid(True, axis="y", color="#21262d", linewidth=0.5, alpha=0.6)
+        spine.set_edgecolor("#d0d7de")
+    ax_b.grid(True, axis="y", color="#d0d7de", linewidth=0.5, alpha=0.6)
     ylabel = f"{title}\n({unit})" if unit != "—" else title
-    ax_b.set_title(ylabel, color="#e6edf3", fontsize=9, pad=5)
+    ax_b.set_title(ylabel, color="#1f2328", fontsize=9, pad=5)
 
     vals, colors = [], []
     for label, d in datasets.items():
@@ -127,7 +127,7 @@ for col, (key, title, unit, fmt) in enumerate(bar_metrics):
     x_pos = np.arange(len(vals))
     bars  = ax_b.bar(x_pos, vals, width=0.5,
                      color=colors, alpha=0.85,
-                     edgecolor="#0d1117", linewidth=0.6)
+                     edgecolor="#ffffff", linewidth=0.6)
 
     # Anota valor real acima de cada barra
     for bar, v, c in zip(bars, vals, colors):
@@ -139,9 +139,9 @@ for col, (key, title, unit, fmt) in enumerate(bar_metrics):
 
     ax_b.set_xticks(x_pos)
     ax_b.set_xticklabels([l.split()[0] for l in exp_labels],
-                          color="#8b949e", fontsize=8)
+                          color="#57606a", fontsize=8)
     ax_b.set_ylim(0, max(vals) * 1.22)
-    ax_b.yaxis.label.set_color("#8b949e")
+    ax_b.yaxis.label.set_color("#57606a")
 
 # ── Legenda global ─────────────────────────────────────────────────────────────
 legend_handles = [
@@ -152,12 +152,12 @@ legend_handles = [
 
 fig.legend(handles=legend_handles, loc="upper center",
            ncol=4, fontsize=9, bbox_to_anchor=(0.5, 0.99),
-           facecolor="#21262d", edgecolor="#30363d", labelcolor="#e6edf3")
+           facecolor="#d0d7de", edgecolor="#8c959f", labelcolor="#1f2328")
 
 fig.suptitle(
     "MAPPO LoRaWAN — Comparativo 100 × 200 × 400 End Devices\n"
     "Cenário Rural · Raio 120 km · 4 Gateways · n=2.75 · σ=8 dB",
-    color="#e6edf3", fontsize=13, fontweight="bold", y=1.04
+    color="#1f2328", fontsize=13, fontweight="bold", y=1.04
 )
 
 out = os.path.join(BASE, "comparison_100_200_400eds.png")

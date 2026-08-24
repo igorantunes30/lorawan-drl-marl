@@ -22,11 +22,11 @@ ALGO_COLORS = {
 }
 ALGO_HATCH  = {"BASELINE": "//", "MAPPO": ""}
 SCENARIOS   = [100, 200, 400]
-BG_DARK     = "#0d1117"
-PANEL_BG    = "#161b22"
-GRID_COL    = "#21262d"
-TEXT_COL    = "#e6edf3"
-MUTED_COL   = "#8b949e"
+BG_DARK     = "#ffffff"
+PANEL_BG    = "#f6f8fa"
+GRID_COL    = "#d0d7de"
+TEXT_COL    = "#1f2328"
+MUTED_COL   = "#57606a"
 
 # ── Carrega CSVs ──────────────────────────────────────────────────────────────
 def load_csv(path):
@@ -116,7 +116,7 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
             x + offsets[j], vals, width=w * 0.92,
             color=ALGO_COLORS[algo],
             hatch=ALGO_HATCH[algo],
-            edgecolor="#0d1117", linewidth=0.7,
+            edgecolor="#ffffff", linewidth=0.7,
             alpha=0.90, zorder=3, label=algo,
         )
         # Barras de erro para valores com std disponível
@@ -124,7 +124,7 @@ for idx, (key, key_std, title, fmt, higher_better) in enumerate(METRICS):
         if non_zero_std:
             ax.errorbar(
                 x + offsets[j], vals, yerr=stds,
-                fmt="none", color="white", capsize=3,
+                fmt="none", color=TEXT_COL, capsize=3,
                 linewidth=1.1, zorder=4, alpha=0.7,
             )
         # Anotação do valor acima de cada barra
@@ -153,7 +153,7 @@ fig.add_subplot(gs[1, 2]).set_visible(False)
 # ── Legenda global ─────────────────────────────────────────────────────────────
 from matplotlib.patches import Patch
 legend_handles = [
-    Patch(facecolor=ALGO_COLORS[a], edgecolor="#555",
+    Patch(facecolor=ALGO_COLORS[a], edgecolor="#8c959f",
           hatch=ALGO_HATCH[a], label=a)
     for a in ALGOS
 ]
@@ -162,7 +162,7 @@ fig.legend(
     loc="upper center", ncol=3,
     bbox_to_anchor=(0.5, 0.97),
     fontsize=11,
-    facecolor="#21262d", edgecolor="#30363d", labelcolor=TEXT_COL,
+    facecolor=PANEL_BG, edgecolor=GRID_COL, labelcolor=TEXT_COL,
     handlelength=1.8, handleheight=1.2,
 )
 
