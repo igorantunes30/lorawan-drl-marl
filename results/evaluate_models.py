@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Avaliação dos 6 modelos treinados (3 MAPPO + 3 MASAC).
+Avaliação dos 3 modelos MAPPO treinados (100/200/400 EDs).
 Extrai métricas do plateau dos logs de treinamento e calcula SNR médio analítico.
 Saída: evaluation_results.csv
 """
@@ -16,9 +16,6 @@ MODELS = [
     ("MAPPO", 100, "mappo_rural_120km_100eds", "100 EDs"),
     ("MAPPO", 200, "mappo_rural_120km_200eds", "200 EDs"),
     ("MAPPO", 400, "mappo_rural_120km_400eds", "400 EDs"),
-    ("MASAC", 100, "masac_rural_120km_100eds", "100 EDs"),
-    ("MASAC", 200, "masac_rural_120km_200eds", "n_steps=30"),   # última run estável
-    ("MASAC", 400, "masac_rural_120km_400eds", "400 EDs"),
 ]
 
 # ── Parâmetros do canal rural ──────────────────────────────────────────────────

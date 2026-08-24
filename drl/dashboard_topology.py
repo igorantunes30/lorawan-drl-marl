@@ -17,7 +17,6 @@ from plotly.subplots import make_subplots
 STATE_FILE = "/tmp/lorawan_drl_state.json"
 # Candidatos de log — usa o modificado mais recentemente
 _LOG_CANDIDATES = [
-    "/tmp/lorawan_masac.log",
     "/tmp/lorawan_mappo.log",
     "/tmp/lorawan_mat.log",
 ]
@@ -27,7 +26,7 @@ def _active_log():
     import os
     valid = [(os.path.getmtime(p), p) for p in _LOG_CANDIDATES
              if os.path.exists(p) and os.path.getsize(p) > 0]
-    return max(valid)[1] if valid else _LOG_CANDIDATES[1]
+    return max(valid)[1] if valid else _LOG_CANDIDATES[0]
 
 SF_COLORS = {
     7:  "#00e676",

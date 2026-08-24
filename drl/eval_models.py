@@ -1,5 +1,5 @@
 """
-Avaliação dos modelos treinados MAPPO e MASAC para LoRaWAN.
+Avaliação dos modelos treinados MAPPO para LoRaWAN.
 Carrega checkpoint salvo, roda N episódios de inferência pura (sem gradientes)
 e coleta: throughput, energia, PDR, colisões, SNR médio.
 
@@ -57,28 +57,6 @@ def load_mappo(ckpt_path, N, device):
     return actor_sf, actor_tp
 
 
-def load_masac(ckpt_path, N, device):
-    import torch.nn.functional as F
-    class ActorM(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.net = nn.Sequential(
-                nn.Linear(4, 64), nn.ReLU(),
-                nn.Linear(64, 64), nn.ReLU(),
-                nn.Linear(64, 3),
-            )
-        def act(self, obs):
-            return Categorical(logits=self.net(obs)).sample()
-
-    ck = torch.load(ckpt_path, map_location=device)
-    actor_sf = ActorM().to(device)
-    actor_tp = ActorM().to(device)
-    actor_sf.load_state_dict(ck["actor_sf"])
-    actor_tp.load_state_dict(ck["actor_tp"])
-    actor_sf.eval(); actor_tp.eval()
-    return actor_sf, actor_tp
-
-
 def run_eval(cli):
     device   = torch.device("cpu")
     N        = cli.n_devices
@@ -93,8 +71,6 @@ def run_eval(cli):
     # Carrega modelo
     if algo == "mappo":
         actor_sf, actor_tp = load_mappo(cli.checkpoint, N, device)
-    elif algo == "masac":
-        actor_sf, actor_tp = load_masac(cli.checkpoint, N, device)
     else:
         raise ValueError(f"Algoritmo desconhecido: {algo}")
 
@@ -210,7 +186,7 @@ def run_eval(cli):
 
 def parse_args():
     p = argparse.ArgumentParser()
-    p.add_argument("--algorithm",       required=True, choices=["mappo","masac"])
+    p.add_argument("--algorithm",       required=True, choices=["mappo"])
     p.add_argument("--n-devices",       type=int,   required=True)
     p.add_argument("--checkpoint",      required=True, help="Caminho para o .pt salvo")
     p.add_argument("--eval-episodes",   type=int,   default=20)

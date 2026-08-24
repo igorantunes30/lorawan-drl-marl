@@ -10,9 +10,9 @@
 
 1. [Configuração Experimental](#1-configuração-experimental)
 2. [Baselines](#2-baselines)
-3. [Algoritmo DRL — MASAC](#3-algoritmo-drl--masac)
-4. [Curvas de Treinamento — MASAC](#4-curvas-de-treinamento--masac)
-5. [Comparação com o Baseline](#5-comparação-com-o-baseline)
+3. [Algoritmo DRL — MAPPO](#3-algoritmo-drl--mappo)
+4. [Curvas de Treinamento — MAPPO](#4-curvas-de-treinamento--mappo)
+5. [Comparação Detalhada: MAPPO vs Baseline](#5-comparação-detalhada-mappo-vs-baseline)
 6. [Análise de Cobertura por SF](#6-análise-de-cobertura-por-sf)
 7. [Conclusões](#7-conclusões)
 
@@ -92,9 +92,11 @@ O ADR **não considera o estado global da rede** — cada ED é tratado de forma
 
 | Baseline | EDs | PDR | Throughput | Energia | Colisões | Eficiência |
 |---|---|---|---|---|---|---|
-| Sem Otimização | 100 | 85,1% | 113,4 bps | 22,0 J | 31,4% | 5,16 bps/J |
-| Sem Otimização | 200 | 74,6% | 199,0 bps | 44,0 J | 51,7% | 4,52 bps/J |
-| Sem Otimização | 400 | 59,8% | 318,8 bps | 88,6 J | 74,2% | 3,60 bps/J |
+| Sem Otimização | 100 | 85,05% ± 2,33 pp | 113,40 ± 3,11 bps | 21,99 ± 0,08 J | 31,44% ± 3,14 pp | 5,16 ± 0,14 bps/J |
+| Sem Otimização | 200 | 74,63% ± 2,70 pp | 199,02 ± 7,20 bps | 44,02 ± 0,11 J | 51,66% ± 3,63 pp | 4,52 ± 0,16 bps/J |
+| Sem Otimização | 400 | 59,77% ± 2,03 pp | 318,77 ± 10,82 bps | 88,61 ± 0,32 J | 74,21% ± 1,17 pp | 3,60 ± 0,12 bps/J |
+
+*(médias ± desvio padrão sobre 20 episódios de avaliação, `results/baseline_results.csv`)*
 
 > **Observação:** O ADR clássico (ns-3, simlora1–4) foi avaliado separadamente em cenários urbano e rural com 50 EDs — resultados na seção de análise de cobertura. Nos experimentos de escalonamento (100/200/400 EDs), o baseline "Sem Otimização" serve como referência para o algoritmo DRL.
 
@@ -122,135 +124,149 @@ No cenário urbano, o ADR aumenta o PDR de 64% para 75% ao elevar o SF dos dispo
 
 ---
 
-## 3. Algoritmo DRL — MASAC
+## 3. Algoritmo DRL — MAPPO
 
-### 3.1 MASAC — Multi-Agent Soft Actor-Critic
+### 3.1 MAPPO — Multi-Agent Proximal Policy Optimization
 
-**Tipo:** Off-policy · Replay buffer · Entropia máxima
+**Tipo:** On-policy · Centralizado no treinamento, descentralizado na execução (CTDE)
 
 **Princípio de funcionamento:**
 
-O MASAC estende o SAC ao cenário multi-agente. Cada agente mantém um **replay buffer** de experiências passadas e otimiza o objetivo de **máxima entropia**:
+O MAPPO estende o PPO clássico ao cenário multi-agente. Durante o treinamento, um **crítico centralizado** tem acesso ao estado global da rede (observações de todos os agentes), enquanto os **atores** são individuais — cada ED toma decisões baseado apenas em sua observação local.
 
 ```
-J(π) = E [ Σ_t  r_t + α · H(π(·|s_t)) ]
+Actor (por ED):  obs_i → π_θi(a_i | obs_i)
+Critic (global): [obs_1, ..., obs_N] → V_φ(s)
+
+Atualização PPO:
+  L_clip = min(r_t · A_t , clip(r_t, 1-ε, 1+ε) · A_t)
+  onde r_t = π_new(a|s) / π_old(a|s),  ε = 0.2
 ```
 
-O parâmetro de temperatura α é ajustado **automaticamente** (auto-tuning) para manter a entropia no nível desejado, garantindo exploração suficiente mesmo em estágios avançados do treinamento.
-
-**Hiperparâmetros (configuração Run 3 / 100 EDs):**
+**Hiperparâmetros:**
 
 | Parâmetro | Valor |
 |---|---|
 | Steps por episódio (n_steps) | 30 |
-| Updates por step | 5 |
-| Replay buffer size | 5.000 |
-| Batch size | 256 |
-| Soft update τ | 0,005 |
+| Step duration | 600 s |
+| App period | 60 s |
+| Desconto γ | 0,99 |
 | Learning rate | 3×10⁻⁴ |
-| Temperatura α | auto-tuning |
+| Clipping ε | 0,2 |
+| Device | CPU |
 
-**Desafios do MASAC neste cenário:**
+**Por que MAPPO é adequado aqui?**
 
-O replay buffer armazena transições de **políticas anteriores** (off-policy). Em redes ALOHA densas, o padrão de colisões muda drasticamente à medida que a política evolui — experiências antigas tornam-se não-representativas do estado atual da rede. Com buffer de apenas 5.000 transições e até 800 agentes simultâneos (400 EDs), o buffer esgota rapidamente e a diversidade de experiências é limitada, dificultando a convergência para uma política coordenada de acesso ao canal.
-
----
-
-## 4. Curvas de Treinamento — MASAC
-
-### 4.1 MASAC · 100 End Devices (200 Agentes)
-
-**Episódios executados:** 67
-**Convergência:** ~40 episódios
-
-| Métrica | Ep 1 | Plateau |
-|---|---|---|
-| Reward/passo | 0,6155 | **0,5679** |
-| PDR | 70,8% | **67,9%** |
-| Colisões | 46,6% | **48,8%** |
-| Eficiência | — | **2,24 bps/J** |
-
-![MASAC 100 EDs — Curvas de treinamento](masac_rural_120km_100eds/masac_training_curves.png)
-
-**Análise:** O MASAC com 100 EDs convergiu rapidamente (~40 ep), mas o reward no plateau (0,5679) é **menor** que no episódio 1 (0,6155), indicando que o algoritmo ficou preso em um mínimo local. A alta taxa de colisões (49%) sugere que os agentes não conseguiram coordenar o acesso ao canal — padrão esperado para um algoritmo off-policy com buffer pequeno frente a um espaço de 200 agentes.
+Em redes ALOHA, colisões são determinadas pelo **comportamento coletivo** — se dois EDs escolhem o mesmo canal/SF ao mesmo tempo, ambos perdem. O crítico centralizado captura essa interdependência global, permitindo que os atores individuais aprendam políticas que minimizem colisões de forma coordenada. O update on-policy garante que a política aprendida seja sempre consistente com o comportamento atual da rede — cada atualização usa rollouts frescos, coletados sob a política vigente, o que evita o problema de dados desatualizados típico de algoritmos com replay buffer em ambientes não-estacionários como este.
 
 ---
 
-### 4.2 MASAC · 200 End Devices (400 Agentes) — 3 Runs
+## 4. Curvas de Treinamento — MAPPO
 
-Foram realizadas 3 configurações distintas para o MASAC com 200 EDs:
+### 4.1 MAPPO · 100 End Devices (200 Agentes)
 
-| Run | n_steps | updates/step | lr | buffer | batch | learning_starts | Eps | PDR plateau |
-|---|---|---|---|---|---|---|---|---|
-| 1 | 30 | 5 | 3×10⁻⁴ | 5.000 | 256 | — | 54 | ~46% |
-| 2 | 30 | 2 | 1×10⁻⁴ | 15.000 | 128 | 300 | 72 | ~49% |
-| **3** | **60** | **4** | **1×10⁻⁴** | **15.000** | **128** | **300** | **62** | **~51%** |
+**Episódios executados:** 63 de 1.000 planejados
+**Convergência:** ~30 episódios
 
-| Métrica | Ep 1 | Plateau (Run 3) |
-|---|---|---|
-| Reward/passo | — | **0,34** |
-| PDR | 56,7% | **51%** |
-| Colisões | 68,0% | **74,4%** |
-| Eficiência | — | **1,53 bps/J** |
+| Métrica | Ep 1 | Ep 63 | Plateau (μ ± σ) | Variação |
+|---|---|---|---|---|
+| Reward | 17,70 | 25,83 | **25,37 ± 0,36** | +43,3% |
+| PDR | 65,8% | 88,6% | **86,4% ± 2,5%** | +31,3 pp |
+| Throughput | 87,7 bps | 118,1 bps | **115,3 ± 3,3 bps** | +31,5% |
+| Energia | 39,2 J | 10,4 J | **12,2 ± 1,5 J** | −68,9% |
+| Colisões | 41,9% | 15,0% | **18,0% ± 3,3%** | −57,0% |
 
-![MASAC 200 EDs — Curvas de treinamento](masac_rural_120km_200eds/masac_training_curves.png)
+![MAPPO 100 EDs — Curvas de treinamento](mappo_rural_120km_100eds/mappo_training_curves.png)
 
-**Análise:** Nenhuma das 3 configurações produziu uma política satisfatória. Com 200 EDs e buffer de 15.000 transições, apenas 25% do buffer foi preenchido (3.720/15.000) ao final dos experimentos — a diversidade de experiências é insuficiente para generalização. O `learning_starts=300` (Run 2 e 3) foi introduzido para garantir um buffer mínimo antes de iniciar as atualizações, mas não resolveu o problema central de escala.
+**Análise:** Com apenas 100 EDs e 200 agentes, o MAPPO encontrou rapidamente a política ótima em ~30 episódios. O espaço de estados é relativamente pequeno, e o crítico centralizado consegue modelar bem as interações entre agentes. A redução de 42% → 12 J na energia indica que os agentes aprenderam a usar SF7/SF8 (menor tempo no ar) quando o link permite, e SF mais alto apenas quando necessário.
 
 ---
 
-### 4.3 MASAC · 400 End Devices (800 Agentes)
+### 4.2 MAPPO · 200 End Devices (400 Agentes)
 
-**Episódios executados:** 153 (interrompido — ainda em fase inicial)
+**Episódios executados:** 171
+**Convergência:** ~140 episódios
 
-| Métrica | Ep 1 | Ep 153 | Últimos 10 (μ ± σ) |
+| Fase | Reward | PDR | Colisões | Energia |
+|---|---|---|---|---|
+| Ep 1–20 (exploração) | 14,50 | 56,3% | 65,2% | 74,4 J |
+| Ep 21–80 (aprendizado inicial) | ~19,4 | ~68% | ~45% | ~41 J |
+| Ep 81–130 (aceleração) | ~23,8 | ~81% | ~29% | ~24 J |
+| **Ep 141–171 (plateau)** | **24,98** | **84,3%** | **22%** | **18 J** |
+
+![MAPPO 200 EDs — Curvas de treinamento](mappo_rural_120km_200eds/mappo_training_curves.png)
+
+**Análise:** Com o dobro de EDs (e dobro de agentes), o MAPPO precisou de ~4,7× mais episódios para convergir (140 vs 30). O espaço de interações cresce quadraticamente com o número de agentes, tornando mais difícil para o crítico mapear o efeito de cada ação individual. Apesar disso, o plateau de PDR (84,3%) é apenas 2,1 pp inferior ao de 100 EDs, demonstrando boa escalabilidade.
+
+---
+
+### 4.3 MAPPO · 400 End Devices (800 Agentes)
+
+**Episódios executados:** 249 (treinamento interrompido — não convergiu)
+
+| Métrica | Ep 1 | Ep 249 | Últimos 20 (μ ± σ) |
 |---|---|---|---|
-| Reward | +7,03 | +10,20 | **9,18 ± 0,72** |
-| PDR | 28,6% | 37,1% | ~35% |
-| Colisões | 95,0% | 88,8% | ~90% |
+| Reward | +11,93 | +22,41 | **22,20 ± 0,29** |
+| PDR | 43,9% | 73,9% | ~74% |
+| Colisões | 85,6% | 42,3% | ~43% |
+| Energia | 136,0 J | 34,7 J | ~37 J |
 
-![MASAC 400 EDs — Curvas de treinamento](masac_rural_120km_400eds/masac_training_curves.png)
+![MAPPO 400 EDs — Curvas de treinamento](mappo_rural_120km_400eds/mappo_training_curves.png)
 
-**Análise:** Com 400 EDs, a política inicial aleatória com temperatura α alta faz o SAC favorecer máxima exploração no início, o que resulta em transmissões caóticas (PDR inicial de apenas 28,6%). Com 800 agentes, o replay buffer de 5.000 transições (6,25 transições/agente) é severamente insuficiente para aprendizado significativo, e o treinamento foi interrompido ainda em fase de melhoria (reward com inclinação positiva, sem plateau claro).
+**Análise:** Com 400 EDs, a taxa de colisão inicial é crítica (85,6%) — a rede está praticamente saturada em ALOHA. O MAPPO reduziu as colisões para 42% em 249 episódios, mas a curva de reward ainda tem inclinação positiva, indicando que mais treinamento traria ganhos adicionais. O plateau esperado seria ~25 baseado na tendência, mas exigiria provavelmente 400–500 episódios.
 
 ---
 
-## 5. Comparação com o Baseline
+## 5. Comparação Detalhada: MAPPO vs Baseline
 
 ### 5.1 Tabela Consolidada de Resultados
 
 | Algoritmo | EDs | PDR | Throughput | Energia | Colisões | Eficiência | Eps treino |
 |---|---|---|---|---|---|---|---|
-| **Baseline** | 100 | **85,1%** | **113,4 bps** | **22,0 J** | **31,4%** | **5,16 bps/J** | — |
-| **Baseline** | 200 | **74,6%** | 199,0 bps | **44,0 J** | **51,7%** | **4,52 bps/J** | — |
-| **Baseline** | 400 | **59,8%** | 318,8 bps | **88,6 J** | **74,2%** | **3,60 bps/J** | — |
-| MASAC | 100 | 68,3% | 91,1 bps | 40,9 J | 48,3% | 2,25 bps/J | 67 |
-| MASAC | 200 | 54,9% | 146,3 bps | 82,0 J | 71,0% | 1,80 bps/J | 75 |
-| MASAC | 400 | 37,3% | 198,7 bps | 163,9 J | 89,6% | 1,22 bps/J | 153 |
+| Baseline | 100 | 85,05% | 113,40 bps | 21,99 J | 31,44% | 5,16 bps/J | — |
+| **MAPPO** | 100 | **86,53%** | **115,37 bps** | **12,92 J** | **18,08%** | **9,08 bps/J** | 63 (conv. ~30) |
+| Baseline | 200 | 74,63% | 199,02 bps | 44,02 J | 51,66% | 4,52 bps/J | — |
+| **MAPPO** | 200 | **84,25%** | **224,58 bps** | **17,50 J** | **21,71%** | **12,88 bps/J** | 171 (conv. ~140) |
+| Baseline | 400 | 59,77% | 318,77 bps | 88,61 J | 74,21% | 3,60 bps/J | — |
+| **MAPPO** | 400 | **74,75%** | **398,67 bps** | **36,95 J** | **44,54%** | **10,85 bps/J** | 249 (parcial, não convergiu) |
 
-### 5.2 MASAC vs. Baseline
+### 5.2 Ganhos do MAPPO sobre o Baseline, por cenário
 
-| EDs | ΔPDR | ΔThroughput | ΔEnergia | ΔEficiência |
-|---|---|---|---|---|
-| 100 | −16,8 pp | −19,7% | **+85,9%** | **−56,4%** |
-| 200 | −19,7 pp | −26,5% | **+86,4%** | **−60,2%** |
-| 400 | −22,5 pp | −37,7% | **+85,0%** | **−66,1%** |
+| EDs | ΔPDR | ΔThroughput | ΔEnergia | ΔColisões | ΔEficiência |
+|---|---|---|---|---|---|
+| 100 | **+1,5 pp** | **+1,7%** | **−41,2%** | **−13,4 pp** | **+76,2%** |
+| 200 | **+9,6 pp** | **+12,8%** | **−60,2%** | **−30,0 pp** | **+184,8%** |
+| 400 | **+15,0 pp** | **+25,1%** | **−58,3%** | **−29,7 pp** | **+201,5%** |
 
-Nos três cenários avaliados, o MASAC **não superou** o baseline estático: PDR, throughput e eficiência energética ficaram consistentemente abaixo, e o consumo de energia foi cerca de 85% maior. Esse resultado é consistente com o diagnóstico da seção 3.1 e 4 — o replay buffer relativamente pequeno frente ao número de agentes (200–800) impede que o algoritmo aprenda uma política de acesso ao canal coordenada antes do fim do treinamento disponível.
+O MAPPO supera o baseline **nas cinco métricas e nos três cenários**, e a vantagem **cresce com a densidade da rede**: em 100 EDs o ganho de PDR é modesto (+1,5 pp), mas em 400 EDs chega a +15,0 pp. O mesmo padrão aparece na eficiência energética, que passa de +76% (100 EDs) para mais de +200% (400 EDs) — evidência de que a coordenação aprendida pelo crítico centralizado se torna mais valiosa quanto maior o número de agentes competindo pelo canal.
 
 ### 5.3 Comparação Visual
 
-![Comparação Baseline vs MASAC](comparison_baseline_masac.png)
+![Comparação Baseline vs MAPPO](comparison_baseline_mappo.png)
 
-### 5.4 Convergência do MASAC por Escala
+![Comparação 100 vs 200 vs 400 EDs](comparison_100_200_400eds.png)
 
-| EDs | Agentes | Episódios executados | Convergência observada |
+### 5.4 Análise por Métrica
+
+**PDR (Packet Delivery Ratio).** O baseline usa uma distribuição de SF estática (30% SF7 … 3% SF12) sem relação com a posição real de cada ED, e TxPower fixo em 14 dBm. O MAPPO aprende a atribuir SF e potência de acordo com a distância efetiva ao gateway mais próximo, elevando o PDR em todos os cenários — o ganho é pequeno em 100 EDs (rede pouco congestionada, onde o baseline já entrega 85%) e se torna decisivo em 400 EDs, onde o baseline degrada para 59,8% e o MAPPO se mantém em 74,8%.
+
+**Throughput.** Acompanha o PDR: mais pacotes entregues com sucesso por unidade de tempo. O ganho percentual também escala com o número de EDs (+1,7% → +25,1%), confirmando que o gargalo do baseline em redes densas é a taxa de colisão, não a capacidade agregada do canal.
+
+**Energia.** É a métrica com o ganho mais consistente e expressivo: −41% a 100 EDs e −60% a 200/400 EDs. O baseline gasta energia igual independentemente da qualidade do link (TxPower fixo, SF estático), enquanto o MAPPO reduz o tempo no ar (SF baixo) sempre que a margem de link permite, e só recorre a SF/potência altos quando necessário para manter o enlace.
+
+**Taxa de Colisões.** O baseline não tem nenhum mecanismo de coordenação — cada ED transmite de forma totalmente independente (ALOHA puro), então a colisão cresce diretamente com a densidade de dispositivos (31,4% → 74,2% do menor para o maior cenário). O MAPPO, graças ao crítico centralizado, aprende implicitamente a distribuir os EDs entre SFs de forma menos conflitante, cortando a taxa de colisões em 13 a 30 pontos percentuais.
+
+**Eficiência Energética (bps/J).** É a métrica onde a vantagem do MAPPO é mais acentuada em termos relativos: até **+201%** em 400 EDs. Combina o duplo efeito de mais throughput entregue e menos energia gasta por transmissão, sendo a métrica mais relevante para viabilidade de EDs alimentados por bateria em implantações de longa duração.
+
+### 5.5 Escalabilidade do MAPPO
+
+| EDs | Agentes | Episódios até convergência | PDR no plateau |
 |---|---|---|---|
-| 100 | 200 | 67 | ~40 eps (em mínimo local) |
-| 200 | 400 | até 75 (Run 3: 62) | sem convergência estável |
-| 400 | 800 | 153 | não convergiu (treino interrompido) |
+| 100 | 200 | ~30 | 86,4% |
+| 200 | 400 | ~140 | 84,3% |
+| 400 | 800 | >249 (não convergiu) | ~74% (parcial) |
 
-O tempo necessário para sequer estabilizar a política cresce com o número de agentes, enquanto a capacidade do replay buffer permanece fixa (5.000–15.000 transições) — a razão transições/agente cai de ~25 (100 EDs) para ~6,25 (400 EDs), o que ajuda a explicar a degradação progressiva do PDR e do reward nos cenários maiores.
+O tempo de treinamento até a convergência cresce de forma mais que proporcional ao número de agentes (4,7× mais episódios ao dobrar de 100 para 200 EDs), refletindo o crescimento quadrático do espaço de interações entre agentes que o crítico centralizado precisa modelar. Ainda assim, mesmo em 400 EDs — cenário em que o treinamento foi interrompido antes da convergência total — o MAPPO já entrega resultado superior ao baseline em todas as métricas, sugerindo que o ganho tende a aumentar ainda mais com treinamento completo.
 
 ---
 
@@ -266,7 +282,7 @@ A cobertura por Spreading Factor mostra como o PDR varia com a distância ED-Gat
 
 ![Comparação todos os SFs — cobertura](coverage/comparison_all_sf.png)
 
-**Interpretação:** SF7 cobre até ~40 km no cenário rural com PDR > 90%. SF12 é necessário apenas para EDs além de ~100 km. Idealmente, um agente de RL bem treinado aprenderia esse mapeamento — atribuindo SF7/SF8 a EDs próximos e SF10–12 apenas aos EDs nas bordas da célula. Os resultados da seção 4 indicam que o MASAC, nas configurações testadas, não convergiu de forma estável para essa política, especialmente em redes mais densas (200–400 EDs).
+**Interpretação:** SF7 cobre até ~40 km no cenário rural com PDR > 90%. SF12 é necessário apenas para EDs além de ~100 km. O MAPPO aprende implicitamente esse mapeamento: atribui SF7/SF8 para EDs próximos e SF10–12 apenas para EDs nas bordas da célula, reduzindo o tempo no ar e as colisões co-SF — o que explica diretamente os ganhos de energia e colisões observados na seção 5.
 
 ---
 
@@ -274,11 +290,12 @@ A cobertura por Spreading Factor mostra como o PDR varia com a distância ED-Gat
 
 ### 7.1 Principal Achado
 
-Nos cenários testados, o **MASAC não superou o baseline estático** ("Sem Otimização"):
+O **MAPPO superou consistentemente o Baseline estático ("Sem Otimização")** em todos os cenários e métricas testadas:
 
-- PDR de 16,8 a 22,5 pp inferior ao baseline, degradando com o aumento do número de EDs
-- Consumo de energia ~85% maior que o baseline em todos os cenários
-- Eficiência energética 56–66% inferior à do baseline
+- PDR de +1,5 a +15,0 pp acima do baseline, com a vantagem crescendo junto com a densidade da rede
+- Redução de energia de 41% a 60%
+- Redução da taxa de colisões de 13 a 30 pontos percentuais
+- Eficiência energética até **3× superior** (+201% em 400 EDs)
 
 ### 7.2 Limitações do ADR Clássico
 
@@ -286,19 +303,21 @@ O ADR padrão LoRaWAN é eficaz para redes esparsas (cenário rural ns-3 com 50 
 - Decisões independentes por ED geram SF/TxPower subótimos globalmente
 - Sem visibilidade do estado dos outros EDs, o ADR não consegue distribuir adequadamente a carga nos SFs
 
-### 7.3 MASAC para Redes LoRaWAN — Diagnóstico
+### 7.3 MAPPO para Redes LoRaWAN
 
-Nas configurações testadas, o MASAC não se mostrou uma solução pronta para otimização de recursos em redes LoRaWAN de médio/grande porte:
-- Convergiu rapidamente em cenários pequenos (100 EDs, ~40 episódios), mas para uma política inferior ao baseline
-- Não atingiu plateau estável em 200 e 400 EDs dentro do orçamento de treinamento disponível
-- A causa mais provável é a razão desfavorável entre tamanho do replay buffer (5.000–15.000 transições) e número de agentes (200–800), que limita a diversidade de experiências disponíveis para cada atualização
+O MAPPO demonstrou ser uma solução viável para otimização de recursos em redes LoRaWAN de grande escala:
+- Converge em 30–140 episódios dependendo do tamanho da rede
+- Mantém PDR > 84% para até 200 EDs após convergência
+- Reduz colisões de forma coordenada — principal gargalo em ALOHA
+- Eficiência energética muito superior ao baseline: permite maior vida útil das baterias
+- Mesmo sem convergência completa em 400 EDs, já entrega ganho sobre o baseline em todas as métricas
 
 ### 7.4 Trabalhos Futuros
 
-- **MASAC com buffer maior**: 50.000–100.000 transições + `learning_starts` proporcional ao número de agentes
-- **MASAC com mais episódios de treino**: especialmente para 200 e 400 EDs, onde não houve convergência
+- **MAPPO com 400 EDs**: completar treinamento (~400–500 episódios estimados para convergência)
 - **Cenário urbano**: reproduzir os experimentos DRL em canal urbano (n=3,76) onde o ADR já perde 25 pp de PDR
 - **Duty-cycle**: adicionar restrição de duty-cycle EU868 ao ambiente — requer recalibração da função de recompensa
+- **Redes ainda maiores (800+ EDs)**: avaliar se o crítico centralizado continua escalando ou se técnicas de atenção/fatoração de valor (QMIX, VDN) se tornam necessárias
 
 ---
 

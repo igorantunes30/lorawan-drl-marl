@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gráfico comparativo: BASELINE vs MAPPO vs MASAC
+Gráfico comparativo: BASELINE vs MAPPO
 para 100, 200 e 400 end devices.
 
 Métricas: PDR, Taxa de Colisões, Throughput, Energia, Eficiência Energética
@@ -19,9 +19,8 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 ALGO_COLORS = {
     "BASELINE": "#78909C",   # cinza azulado
     "MAPPO":    "#42A5F5",   # azul
-    "MASAC":    "#66BB6A",   # verde
 }
-ALGO_HATCH  = {"BASELINE": "//", "MAPPO": "", "MASAC": ".."}
+ALGO_HATCH  = {"BASELINE": "//", "MAPPO": ""}
 SCENARIOS   = [100, 200, 400]
 BG_DARK     = "#0d1117"
 PANEL_BG    = "#161b22"
@@ -81,7 +80,7 @@ METRICS = [
     ("eff",    "eff_std",    "Eficiência (bps/J)",        "{:.2f}",  True),
 ]
 
-ALGOS = ["BASELINE", "MAPPO", "MASAC"]
+ALGOS = ["BASELINE", "MAPPO"]
 
 # ── Figura ────────────────────────────────────────────────────────────────────
 fig = plt.figure(figsize=(16, 10))
@@ -168,12 +167,12 @@ fig.legend(
 )
 
 fig.suptitle(
-    "Comparativo: Baseline × MAPPO × MASAC\n"
+    "Comparativo: Baseline × MAPPO\n"
     "LoRaWAN Rural · Raio 120 km · 4 GWs · TP=14 dBm · "
     "SF heterogêneo (SF7–SF12) · n=2.75 · σ=8 dB",
     color=TEXT_COL, fontsize=12, fontweight="bold", y=1.01,
 )
 
-out = os.path.join(BASE, "comparison_baseline_mappo_masac.png")
+out = os.path.join(BASE, "comparison_baseline_mappo.png")
 fig.savefig(out, dpi=120, facecolor=fig.get_facecolor(), bbox_inches="tight")
 print(f"Salvo: {out}")
